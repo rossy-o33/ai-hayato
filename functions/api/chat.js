@@ -20,25 +20,25 @@ ${modeTxt}`;
     const body={contents,systemInstruction:{parts:[{text}]},generationConfig:{maxOutputTokens:400,temperature:.8,thinkingConfig:{thinkingBudget:0}}};
     const last=messages.at(-1).text||'';
     if(env.USE_SEARCH==='1'&&(mode==='news'||/最新|今日|ニュース|天気|現在|いま|速報|結果|株価|何位/.test(last)))body.tools=[{googleSearch:{}}];
-    // 404(廃止)・503(混雑)・429(上限)・500 は次のモデルへ、400(思考設定が非対応)は設定を変えて再試行。全滅なら少し待って1回だけやり直す
-    const models=[...new Set([env.GEMINI_MODEL,'gemini-3.5-flash','gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest'].filter(Boolean))];
+    // 各モデルは6秒以内に応答が始まらなければ次へ。404/429/500/503も次のモデルへ。400は思考設定を変えて再試行
+    const models=[...new Set([env.GEMINI_MODEL,'gemini-3.5-flash','gemini-flash-lite-latest','gemini-2.5-flash'].filter(Boolean))];
     const think=[{thinkingLevel:'minimal'},{thinkingBudget:0},null];
-    let res,code=0;
-    outer:for(let round=0;round<2;round++){
-      if(round)await new Promise(r=>setTimeout(r,800));
-      for(const m of models){
-        for(const tc of think){
-          const gc={...body.generationConfig};if(tc)gc.thinkingConfig=tc;else delete gc.thinkingConfig;
-          res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{
+    let res,code=0,used='';
+    outer:for(const m of models){
+      for(const tc of think){
+        const gc={...body.generationConfig};if(tc)gc.thinkingConfig=tc;else delete gc.thinkingConfig;
+        const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+        try{
+          res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{signal:ctl.signal,
             method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},body:JSON.stringify({...body,generationConfig:gc})});
           code=res.status;
-          if(res.ok)break outer;
-          if(code!==400)break;
-        }
+        }catch{code=0;res=null}
+        clearTimeout(to);
+        if(res&&res.ok){used=m;break outer}
+        if(code!==400)break;
       }
-      if(![404,429,500,503].includes(code))break;
     }
-    if(!res.ok)return J({error:code===429?'AIの利用上限に達しました。しばらく待ってからもう一度。':code===503?'AIが混み合っています。少し待ってもう一度。':'AIの応答エラー('+code+')。少し待ってもう一度。'},502);
-    return new Response(res.body,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store'}});
+    if(!res||!res.ok)return J({error:code===429?'AIの利用上限に達しました。しばらく待ってからもう一度。':code===503?'AIが混み合っています。少し待ってもう一度。':code===0?'AIの応答が遅すぎます。もう一度。':'AIの応答エラー('+code+')。少し待ってもう一度。'},502);
+    return new Response(res.body,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store','x-model':used}});
   }catch(e){return J({error:e.message},500)}
 }
