@@ -96,7 +96,7 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
   <button class="chip" data-m="cipher" aria-pressed="false">暗号ゲーム</button>
   <button class="chip" id="cam">写真で質問</button>
   <button class="chip" id="cd">名言カード</button>
-  <button class="chip" id="hq" aria-pressed="true">高音質</button>
+  <button class="chip" id="hq" aria-pressed="false">高音質</button>
 </div>
 <div id="txt"><input id="in" placeholder="文字で質問する" enterkeyhint="send" autocomplete="off"><button id="send">送信</button></div>
 <footer>
@@ -111,7 +111,7 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
 <script>
 const $=s=>document.querySelector(s),B=document.body,st=$('#state'),cap=$('#cap'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let history=[],busy=false,speaking=false,loop=false,rec=null,mt=null,ac,an,cur=null,gen=0,chain=Promise.resolve(),hq=true,fails=0,mode='chat',last='',filler=null,idle=Date.now(),chat=0,askName=false,lv=0,name=LS('hn',''),facts=LS('hf',[]),pass=LS('hp','');
+let history=[],busy=false,speaking=false,loop=false,rec=null,mt=null,ac,an,cur=null,gen=0,chain=Promise.resolve(),hq=false,fails=0,tm={},mdl="",mode='chat',last='',filler=null,idle=Date.now(),chat=0,askName=false,lv=0,name=LS('hn',''),facts=LS('hf',[]),pass=LS('hp','');
 const setS=(s,l)=>{B.dataset.s=s;st.textContent=l};
 const say=(t,who='ハヤト')=>{cap.innerHTML='';const s=document.createElement('small');s.textContent=who;cap.append(s,t);cap.scrollTop=cap.scrollHeight};
 
@@ -128,10 +128,10 @@ function lip(){if(!cur)return mouth(0);const d=new Uint8Array(an.fftSize);an.get
 
 /* 音声: Gemini TTS(高音質) → だめならiPhone内蔵音声に自動で切替 */
 async function ttsBuf(t){
-  const r=await fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json','x-pass':pass},body:JSON.stringify({text:t})});
+  const ct=new AbortController(),to=setTimeout(()=>ct.abort(),5000);const r=await fetch('/api/tts',{method:'POST',signal:ct.signal,headers:{'content-type':'application/json','x-pass':pass},body:JSON.stringify({text:t})});clearTimeout(to);
   if(!r.ok)throw 0;const bin=atob((await r.json()).audio),n=bin.length>>1,b=ac.createBuffer(1,n,24000),c=b.getChannelData(0);
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;c[i]=v/32768}return b}
-const setSp=()=>{if(!speaking){speaking=true;setS('speak','話しています')}};
+const setSp=()=>{tm.v=tm.v||performance.now();if(!speaking){speaking=true;setS('speak','話しています')}};
 function playBuf(b,my){return new Promise(res=>{if(!ac||my!==gen)return res();const s=ac.createBufferSource();s.buffer=b;s.connect(an);cur=s;setSp();s.onended=()=>{if(cur===s)cur=null;res()};s.start();lip()})}
 function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>x.lang.replace('_','-').startsWith('ja'));return v.find(x=>/Otoya|Hattori|Ichiro/i.test(x.name))||v.find(x=>!/Kyoko|O-Ren|Sakura/i.test(x.name))||v[0]}
 function synth(t,my){return new Promise(res=>{if(my!==gen)return res();setSp();talkStart();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=1.02;u.pitch=.85;const v=pickVoice();if(v)u.voice=v;u.onend=u.onerror=()=>{talkStop();res()};speechSynthesis.speak(u)})}
@@ -141,7 +141,7 @@ function enq(t,my){
   chain=chain.then(async()=>{if(my!==gen)return;const b=pr&&await pr;if(my!==gen)return;b?await playBuf(b,my):await synth(t,my)});
 }
 function stopAll(){gen++;try{cur&&cur.stop()}catch{}cur=null;speechSynthesis.cancel();speaking=false;talkStop();chain=Promise.resolve()}
-function finish(my){chain=chain.then(()=>{if(my!==gen)return;speaking=false;talkStop();setS('idle','待機中');idle=Date.now();setTimeout(()=>{if(!speaking)B.dataset.e=''},1800);if(loop)setTimeout(listen,400)})}
+function finish(my){chain=chain.then(()=>{if(my!==gen)return;speaking=false;talkStop();setS('idle',tm.x&&tm.v?`${mdl} 文字${((tm.x-tm.t)/1e3).toFixed(1)}s 声${((tm.v-tm.t)/1e3).toFixed(1)}s`:'待機中');idle=Date.now();setTimeout(()=>{if(!speaking)B.dataset.e=''},1800);if(loop)setTimeout(listen,400)})}
 
 /* 聞き取り */
 function listen(){
@@ -161,7 +161,7 @@ function getPass(){if(pass)return Promise.resolve(pass);return new Promise(r=>{c
 async function ask(q,img){
   if(busy)return;
   if(askName){askName=false;name=q.replace(/^(僕は|私は|俺は|オレは|わたしは)/,'').replace(/(です|だよ|だ|といいます|と申します|って呼んで.*)[。！]?$/,'').slice(0,12);SS('hn',name);q='僕の名前は'+name+'。'}
-  busy=true;stopAll();const my=gen;idle=Date.now();chat=0;setS('think','考え中');sfx([520,780]);say(q,'あなた');
+  busy=true;stopAll();const my=gen;tm={t:performance.now()};idle=Date.now();chat=0;setS('think','考え中');sfx([520,780]);say(q,'あなた');
   history.push({role:'user',text:q});history=history.slice(-12);
   let full='',pos=0,first=false,emo='';
   const ft=setTimeout(()=>{if(!first&&filler&&my===gen)playBuf(filler,my)},900);
@@ -169,20 +169,20 @@ async function ask(q,img){
     return full.replace(/^\s*\[\w*\]?/,'').replace(/\[\[[\s\S]*?\]\]/g,'').replace(/\[\[[\s\S]*$/,'').trim()};
   try{
     const p=await getPass();
-    const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-pass':p},body:JSON.stringify({messages:history,mode,name,facts,img})});
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);const r=await fetch('/api/chat',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-pass':p},body:JSON.stringify({messages:history,mode,name,facts,img})});clearTimeout(to);
     if(r.status===401){pass='';SS('hp','');throw new Error('合言葉が違います。もう一度話しかけてください。')}
     if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'エラーが発生しました');
-    pass=p;SS('hp',p);
+    pass=p;SS('hp',p);mdl=(r.headers.get('x-model')||'').replace('gemini-','');
     const rd=r.body.getReader(),dc=new TextDecoder();let buf='';
     for(;;){const {done,value}=await rd.read();if(done)break;buf+=dc.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
       for(const l of ls){if(!l.startsWith('data:'))continue;try{full+=(JSON.parse(l.slice(5)).candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('')}catch{}}
-      const t=clean();if(t)say(t);
+      const t=clean();if(t){say(t);tm.x=tm.x||performance.now()}
       if(!first){const m=t.match(/^[\s\S]*?[。！？!?]/);if(m){first=true;clearTimeout(ft);pos=m[0].length;enq(m[0],my)}}}
     clearTimeout(ft);const t=clean()||'うまく聞き取れなかったよ。もう一度頼む。';say(t);
     if(!first)enq(t,my);else enq(t.slice(pos),my);
     for(const m of full.matchAll(/\[\[mem:(.+?)\]\]/g))if(!facts.includes(m[1])){facts.push(m[1]);facts=facts.slice(-8);SS('hf',facts)}
     history.push({role:'model',text:t});last=t;busy=false;finish(my);
-  }catch(e){clearTimeout(ft);if(history.at(-1)?.role==='user')history.pop();busy=false;setS('idle','待機中');say(e.message)}
+  }catch(e){clearTimeout(ft);if(history.at(-1)?.role==='user')history.pop();busy=false;setS('idle','待機中');say(e.name==='AbortError'?'応答が遅すぎます。もう一度話しかけてください。':e.message)}
 }
 
 /* 背景: 夜景の視差・データ粒子・ホログラム床・音に反応する波形 */
