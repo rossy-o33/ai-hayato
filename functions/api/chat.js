@@ -21,10 +21,11 @@ ${modeTxt}`;
     const last=messages.at(-1).text||'';
     if(env.USE_SEARCH==='1'&&(mode==='news'||/最新|今日|ニュース|天気|現在|いま|速報|結果|株価|何位/.test(last)))body.tools=[{googleSearch:{}}];
     // 各モデルは6秒以内に応答が始まらなければ次へ。404/429/500/503も次のモデルへ。400は思考設定を変えて再試行
-    const models=[...new Set([env.GEMINI_MODEL,'gemini-3.5-flash','gemini-flash-lite-latest','gemini-2.5-flash'].filter(Boolean))];
-    const think=[{thinkingLevel:'minimal'},{thinkingBudget:0},null];
+    const models=[...new Set([env.GEMINI_MODEL,'gemini-4-hydrogen','gemini-3.5-flash','gemini-flash-lite-latest','gemini-2.5-flash'].filter(Boolean))];
     let res,code=0,used='';
     outer:for(const m of models){
+      // Gemini 4 は既定で深く考える(遅い)ので thinkingLevel を最小の low に。他は minimal → budget 0 の順に試す
+      const think=/gemini-4/.test(m)?[{thinkingLevel:'low'},null]:[{thinkingLevel:'minimal'},{thinkingBudget:0},null];
       for(const tc of think){
         const gc={...body.generationConfig};if(tc)gc.thinkingConfig=tc;else delete gc.thinkingConfig;
         const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
