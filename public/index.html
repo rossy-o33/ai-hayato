@@ -25,24 +25,13 @@ h1{font:700 17px Orbitron,sans-serif;letter-spacing:.14em;color:var(--cyan)}
 .ring.r3{width:min(72vw,330px);border:2px solid transparent;border-top-color:var(--cyan);border-bottom-color:var(--blue);box-shadow:none;animation:spin 9s linear infinite}
 body[data-s=think] .ring.r3{animation-duration:1.2s}
 @keyframes spin{to{rotate:360deg}}
-#char{position:relative;width:min(104%,600px);aspect-ratio:720/600;animation:bob 4s ease-in-out infinite;transform-origin:50% 95%;filter:drop-shadow(0 0 24px rgba(0,229,255,.35))}
+#char{position:relative;height:min(100%,560px);aspect-ratio:950/1500;animation:bob 4s ease-in-out infinite;transform-origin:50% 95%;filter:drop-shadow(0 0 24px rgba(0,229,255,.35))}
 body[data-s=speak] #char{animation:talk .9s ease-in-out infinite}
 body[data-s=listen] #char{animation:lean 2.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes talk{0%,100%{transform:translateY(0) rotate(-1deg)}25%{transform:translateY(-6px) scale(1.01)}50%{transform:translateY(0) rotate(1.2deg)}75%{transform:translateY(-4px) scale(1.01)}}
 @keyframes lean{50%{transform:translateY(-3px) rotate(-2.5deg)}}
-#pose{position:absolute;inset:0;transform-origin:50% 92%;will-change:transform}
-#pose img{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .35s ease,transform .35s ease;transform:scale(.985)}
-#pose img.on{opacity:1;transform:none}
-body.zm #pose{opacity:0;transition:opacity .15s}
-#zoom{position:absolute;left:3%;right:3%;top:4%;aspect-ratio:626/440;opacity:0;pointer-events:none;transform:scale(.88) skewX(-4deg);transition:opacity .2s,transform .28s cubic-bezier(.2,1.4,.4,1);filter:drop-shadow(0 0 20px rgba(0,229,255,.6))}
-body.zm #zoom{opacity:1;transform:none}
-#zoom i,#zoom img{position:absolute;clip-path:polygon(6% 0,100% 0,100% 88%,94% 100%,0 100%,0 12%)}
-#zoom i{inset:0;background:linear-gradient(135deg,#00e5ff,#1e6bff 55%,#7ff)}
-#zoom img{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover}
-#zoom::after{content:"";position:absolute;inset:3px;clip-path:polygon(6% 0,100% 0,100% 88%,94% 100%,0 100%,0 12%);background:repeating-linear-gradient(0deg,rgba(0,229,255,.07) 0 2px,transparent 2px 5px)}
-#zoom.fl{animation:fl .32s steps(2)}
-@keyframes fl{0%{filter:brightness(2.2) drop-shadow(0 0 30px #fff);transform:translateX(-10px) skewX(-8deg)}50%{transform:translateX(6px)}100%{filter:drop-shadow(0 0 20px rgba(0,229,255,.6))}}
+#char img,#char svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #char::before{content:"";position:absolute;inset:-35%;z-index:-1;opacity:0;transition:.3s;background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(0,229,255,.25) 0 2deg,transparent 2deg 9deg);-webkit-mask-image:radial-gradient(circle,transparent 28%,#000 72%);mask-image:radial-gradient(circle,transparent 28%,#000 72%)}
 body[data-e=surprise] #char::before,body[data-e=serious] #char::before{opacity:1}
 #fx i{position:absolute;opacity:0;transition:.25s;font-style:normal}
@@ -81,8 +70,22 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
 <main id="stage">
   <div class="ring r2"></div><div class="ring"></div><div class="ring r3"></div>
   <div id="char">
-    <div id="pose"><img id="ex1" class="on" src="face/smug_a.webp" alt="ハヤト"><img id="ex2" alt=""></div>
-    <div id="zoom"><i></i><img id="zimg" alt=""></div>
+    <img src="hayato.png" alt="ハヤト">
+    <svg viewBox="0 0 950 1500" preserveAspectRatio="none" aria-hidden="true">
+      <!-- 口:元の口を肌色で消して、開いた口を重ねる -->
+      <ellipse id="mp" cx="490" cy="803" rx="138" ry="27" fill="#fdeedf" style="display:none"/>
+      <g stroke="#111" stroke-width="9" stroke-linejoin="round">
+        <ellipse id="m1" cx="490" cy="806" rx="40" ry="14" fill="#5a1e1e" style="display:none"/>
+        <ellipse id="m2" cx="490" cy="808" rx="50" ry="26" fill="#5a1e1e" style="display:none"/>
+        <ellipse id="m3" cx="490" cy="810" rx="56" ry="38" fill="#5a1e1e" style="display:none"/>
+      </g>
+      <ellipse id="tg" cx="490" cy="826" rx="30" ry="11" fill="#e8727a" style="display:none"/>
+      <!-- まばたき:目を肌色で消して、閉じた目の線を描く -->
+      <g id="blink" style="display:none" fill="#fdeedf">
+        <polygon points="246,633 412,644 412,702 246,702"/>
+        <polygon points="554,643 702,620 702,702 554,702"/>
+      </g>
+    </svg>
     <div id="fx"><i class="ex">!</i><i class="qm">?</i><i class="sw"></i><i class="sp">✦</i></div>
   </div>
 </main>
@@ -118,9 +121,10 @@ function sfx(a){if(!ac)return;a.forEach((f,i)=>{const o=ac.createOscillator(),g=
 
 /* 口パク・まばたき */
 const show=(id,on)=>{$(id).style.display=on?'':'none'};
-function mouth(){}
-const talkStart=()=>{clearInterval(mt);mt=setInterval(()=>{lv=Math.max(lv,.25+Math.random()*.55)},120)};
-const talkStop=()=>{clearInterval(mt)};
+function mouth(n){show('#mp',n);[1,2,3].forEach(i=>show('#m'+i,i===n));show('#tg',n===3)}
+const talkStart=()=>{clearInterval(mt);mt=setInterval(()=>mouth(Math.random()<.18?0:1+Math.floor(Math.random()*3)),115)};
+const talkStop=()=>{clearInterval(mt);mouth(0)};
+(function blink(){setTimeout(()=>{show('#blink',true);setTimeout(()=>show('#blink',false),130);blink()},2500+Math.random()*3500)})();
 function lip(){if(!cur)return mouth(0);const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const v of d)s+=(v-128)**2;const r=Math.sqrt(s/d.length)/128;lv=Math.max(lv,Math.min(1,r*5));mouth(r>.2?3:r>.1?2:r>.03?1:0);requestAnimationFrame(lip)}
 
 /* 音声: Gemini TTS(高音質) → だめならiPhone内蔵音声に自動で切替 */
@@ -200,7 +204,7 @@ function nameFrom(q){
 
 /* 暗号ゲーム: 問題・答え・判定はすべてコードで行う(AIの作り話で問題と答えがずれるのを防ぐ) */
 const GOJ='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
-const WD=[['さくら','桜','花'],['ひまわり','向日葵','花'],['ねこ','猫','動物'],['いぬ','犬','動物'],['きつね','狐','動物'],['たぬき','狸','動物'],['くま','熊','動物'],['さる','猿','動物'],['うま','馬','動物'],['へび','蛇','動物'],['かめ','亀','動物'],['うさぎ','兎','動物'],['らくだ','駱駝','動物'],['かもめ','鴎','鳥'],['ことり','小鳥','鳥'],['ふくろう','梟','鳥'],['さかな','魚','生き物'],['いるか','海豚','海の生き物'],['たこ','蛸','海の生き物'],['すし','寿司','食べ物'],['さけ','鮭','食べ物'],['たまご','卵','食べ物'],['たけのこ','筍','食べ物'],['おにぎり','お握り','食べ物'],['みかん','蜜柑','果物'],['すいか','西瓜','果物'],['ぶどう','葡萄','果物'],['いちご','苺','果物'],['ばなな','バナナ','果物'],['とまと','トマト','野菜'],['はる','春','季節'],['なつ','夏','季節'],['あき','秋','季節'],['ふゆ','冬','季節'],['ゆき','雪','天気'],['あめ','雨','天気'],['くも','雲','空にあるもの'],['つき','月','空にあるもの'],['ほし','星','空にあるもの'],['たいよう','太陽','空にあるもの'],['やま','山','自然'],['うみ','海','自然'],['かわ','川','自然'],['もり','森','自然'],['ひかり','光','自然'],['くるま','車','乗り物'],['ふね','船','乗り物'],['ひこうき','飛行機','乗り物'],['とけい','時計','道具'],['かさ','傘','道具'],['まくら','枕','道具'],['ほん','本','道具'],['さむらい','侍','人'],['すもう','相撲','日本の競技'],['からて','空手','武道'],['まつり','祭り','行事'],['にほん','日本','国'],['あした','明日','時間']].map(([k,a,c])=>({k,a:[a],c}));
+const WD=[['さくら','桜','花'],['ひまわり','向日葵','花'],['ねこ','猫','動物'],['いぬ','犬','動物'],['きつね','狐','動物'],['たぬき','狸','動物'],['くま','熊','動物'],['さる','猿','動物'],['うま','馬','動物'],['へび','蛇','動物'],['かめ','亀','動物'],['うさぎ','兎','動物'],['らくだ','駱駝','動物'],['かもめ','鴎','鳥'],['ことり','小鳥','鳥'],['ふくろう','梟','鳥'],['さかな','魚','生き物'],['いるか','海豚','海の生き物'],['たこ','蛸','海の生き物'],['すし','寿司','食べ物'],['さけ','鮭','食べ物'],['たまご','卵','食べ物'],['たけのこ','筍','食べ物'],['おにぎり','お握り','食べ物'],['みかん','蜜柑','果物'],['すいか','西瓜','果物'],['ぶどう','葡萄','果物'],['いちご','苺','果物'],['ばなな','バナナ','果物'],['とまと','トマト','野菜'],['はる','春','季節'],['なつ','夏','季節'],['あき','秋','季節'],['ふゆ','冬','季節'],['ゆき','雪','天気'],['あめ','雨','天気'],['くも','雲','空にあるもの'],['つき','月','空にあるもの'],['ほし','星','空にあるもの'],['たいよう','太陽','空にあるもの'],['やま','山','自然'],['うみ','海','自然'],['かわ','川','自然'],['もり','森','自然'],['ひかり','光','自然'],['くるま','車','乗り物'],['ふね','船','乗り物'],['ひこうき','飛行機','乗り物'],['とけい','時計','道具'],['かさ','傘','道具'],['まくら','枕','道具'],['ほん','本','道具'],['さむらい','侍','人'],['すもう','相撲','日本の競技'],['からて','空手','武道'],['まつり','祭り','行事'],['にほん','日本','国'],['あした','明日','時間'],['こいのぼり','鯉のぼり','行事'],['かぶとむし','兜虫','虫'],['おりがみ','折り紙','遊び'],['たなばた','七夕','行事'],['ひなまつり','雛祭り','行事'],['てんぷら','天ぷら','食べ物'],['おむすび','お結び','食べ物'],['あさがお','朝顔','花'],['ふじさん','富士山','山'],['しんかんせん','新幹線','乗り物'],['ぼうけん','冒険','物語'],['たからばこ','宝箱','物語'],['ひみつ','秘密','物語'],['ぶんかさい','文化祭','学校の行事'],['ほうかご','放課後','学校'],['うんどうかい','運動会','学校の行事']].map(([k,a,c])=>({k,a:[a],c}));
 const rnd=a=>a[Math.random()*a.length|0],len=w=>[...w.k].length,isBase=w=>[...w.k].every(c=>GOJ.includes(c)),sp=s=>[...s].join('、');
 const kh=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 const nz=s=>kh(String(s).normalize('NFKC').toLowerCase()).replace(/[\s、。，．,.!！?？「」『』・〜~]/g,'');
@@ -208,32 +212,52 @@ const KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':
 const kanjiNum=s=>s.replace(/[〇零一二三四五六七八九十百]+/g,m=>{let r=0,c=0;for(const ch of m){if(ch==='十'){r+=(c||1)*10;c=0}else if(ch==='百'){r+=(c||1)*100;c=0}else c=c*10+KN[ch]}return String(r+c)});
 const wpick=(f)=>rnd(WD.filter(f));
 const wz=(w)=>({acc:[w.k,...w.a],genre:`ジャンルは「${w.c}」だ。`,ans:`${w.k}(${w.a[0]})`});
+const EW=[['hello','ハロー'],['apple','アップル'],['music','ミュージック'],['school','スクール'],['friend','フレンド'],['happy','ハッピー'],['summer','サマー'],['orange','オレンジ'],['planet','プラネット'],['future','フューチャー'],['secret','シークレット'],['agent','エージェント'],['mission','ミッション'],['shadow','シャドウ'],['garden','ガーデン'],['winter','ウィンター'],['dragon','ドラゴン'],['silver','シルバー'],['bridge','ブリッジ'],['tiger','タイガー'],['river','リバー'],['smile','スマイル'],['water','ウォーター'],['light','ライト'],['world','ワールド']];
+const AZ='abcdefghijklmnopqrstuvwxyz',up=a=>[...a].map(c=>c.toUpperCase()).join('、'),R=n=>Math.random()*n|0;
+const ew=f=>rnd(EW.filter(f)),ewz=w=>({acc:[w[0],w[1]],ans:`${w[0]}(${w[1]})`});
+const shk=(c,n)=>GOJ[(GOJ.indexOf(c)+n+460)%46];
 const PZ={
-  rev(lv){const w=wpick(x=>len(x)>=3&&len(x)<=(lv>1?5:4));const e=[...w.k].reverse().join('');
-    return {...wz(w),q:`暗号だ。ある言葉を、うしろから読んだ。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`うしろから読み直すと「${w.k}」だ。`}},
-  shift(lv){const s=lv>1&&Math.random()<.5?2:1,w=wpick(x=>isBase(x)&&len(x)>=2&&len(x)<=(lv>1?4:3));
-    const e=[...w.k].map(c=>GOJ[(GOJ.indexOf(c)+s)%46]).join('');
-    return {...wz(w),q:`暗号だ。五十音の並びで、1文字ずつ${s}つ後ろにずらした。たとえば「あ」は「${GOJ[s]}」になる。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`ずらした文字を、五十音順で${s}つ前に戻せ。「い」を1つ戻すと「あ」だ。`],ex:`${[...e].map((c,i)=>c+'→'+w.k[i]).join('、')}と戻して「${w.k}」だ。`}},
-  num(lv){const w=wpick(x=>isBase(x)&&len(x)>=2&&len(x)<=(lv>1?4:3));const n=[...w.k].map(c=>GOJ.indexOf(c)+1);
+  rev(lv){const w=wpick(x=>len(x)>=(lv>1?5:4)&&len(x)<=(lv>1?6:5));const e=[...w.k].reverse().join('');
+    return {...wz(w),q:`暗号だ。ある言葉を、うしろから読んだ。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`うしろから読むと「${w.k}」だ。`}},
+  shift(lv){const s=lv===1?2+R(2):3+R(3),dir=Math.random()<.5?1:-1,w=wpick(x=>isBase(x)&&len(x)>=3&&len(x)<=(lv>1?5:4));
+    const e=[...w.k].map(c=>shk(c,dir*s)).join(''),x0=GOJ[5];
+    return {...wz(w),q:`暗号だ。五十音の並びで、1文字ずつ${s}つ${dir>0?'後ろ':'前'}にずらした。たとえば「${x0}」は「${shk(x0,dir*s)}」になる。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`ずらした文字を、五十音順で${s}つ${dir>0?'前':'後ろ'}に戻せ。`],ex:`${[...e].map((c,i)=>c+'→'+w.k[i]).join('、')}と戻して「${w.k}」だ。`,dir,s}},
+  num(lv){const w=wpick(x=>isBase(x)&&len(x)>=3&&len(x)<=(lv>1?5:4));const n=[...w.k].map(c=>GOJ.indexOf(c)+1);
     return {...wz(w),q:`暗号だ。「あ」を1、「い」を2、「う」を3と、五十音の順に番号を振った。${n.join('、')}。元の言葉は? たとえば「か」は6、「さ」は11だ。`,h:[`ジャンルは「${w.c}」だ。`,`最初の数字${n[0]}は「${w.k[0]}」だ。`],ex:`${n.map((x,i)=>x+'→'+w.k[i]).join('、')}で「${w.k}」だ。`}},
-  ana(lv){const w=wpick(x=>len(x)>=3&&len(x)<=(lv>1?5:4));let a=[...w.k],e;for(let i=0;i<30;i++){a=[...w.k].sort(()=>Math.random()-.5);e=a.join('');if(e!==w.k)break}
+  ana(lv){const w=wpick(x=>len(x)>=(lv>1?5:4)&&len(x)<=(lv>1?6:5));let e;for(let i=0;i<30;i++){e=[...w.k].sort(()=>Math.random()-.5).join('');if(e!==w.k)break}
     const same=WD.filter(x=>len(x)===len(w)&&[...x.k].sort().join('')===[...w.k].sort().join(''));
-    return {acc:same.flatMap(x=>[x.k,...x.a]),genre:'',ans:`${w.k}(${w.a[0]})`,q:`暗号だ。ある言葉の文字を並べ替えた。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`並べ替えると「${w.k}」だ。`}},
+    return {acc:same.flatMap(x=>[x.k,...x.a]),ans:`${w.k}(${w.a[0]})`,q:`暗号だ。ある言葉の文字を並べ替えた。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`並べ替えると「${w.k}」だ。`}},
+  combo(lv){const s=1+R(3),w=wpick(x=>isBase(x)&&len(x)>=3&&len(x)<=4),e=[...[...w.k].map(c=>shk(c,s))].reverse().join('');
+    return {...wz(w),q:`暗号だ。ある言葉を、五十音で${s}つ後ろにずらし、さらにうしろから並べた。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`まず並びを逆にして、それから${s}つ前に戻せ。`],ex:`逆にすると「${[...e].reverse().join('')}」。${s}つ前に戻して「${w.k}」だ。`,s}},
+  enshift(lv){const s=lv===1?1+R(3):2+R(4),w=ew(x=>x[0].length>=4&&x[0].length<=(lv>1?7:5)),e=[...w[0]].map(c=>AZ[(AZ.indexOf(c)+s)%26]).join('');
+    return {...ewz(w),q:`暗号だ。アルファベットを1文字ずつ${s}つ後ろにずらした。たとえば「A」は「${AZ[s].toUpperCase()}」になる。${up(e)}。元の英単語は?`,h:[`最初の文字は「${w[0][0].toUpperCase()}」だ。`,`ずらした文字を${s}つ前に戻せ。「${AZ[s].toUpperCase()}」を戻すと「A」だ。`],ex:`${[...e].map((c,i)=>c.toUpperCase()+'→'+w[0][i].toUpperCase()).join('、')}で「${w[0]}」だ。`,s}},
+  ennum(lv){const w=ew(x=>x[0].length>=4&&x[0].length<=(lv>1?7:5)),n=[...w[0]].map(c=>AZ.indexOf(c)+1);
+    return {...ewz(w),q:`暗号だ。アルファベットの順に、A=1、B=2、C=3と番号を振った。${n.join('、')}。元の英単語は?`,h:[`最初の文字は「${w[0][0].toUpperCase()}」だ。`,`最初の数字${n[0]}は、アルファベットの${n[0]}番目の「${w[0][0].toUpperCase()}」だ。`],ex:`${n.map((x,i)=>x+'→'+w[0][i].toUpperCase()).join('、')}で「${w[0]}」だ。`}},
+  eq(lv){const x=3+R(12),t=R(lv===1?2:3);let q,ex,hn;
+    if(t===0){const a=2+R(4),b=1+R(9);q=`ある数を${a}倍して${b}を足すと${a*x+b}になる。ある数は?`;ex=`(${a*x+b}−${b})÷${a}=${x}`;hn=`逆の計算で戻せ。まず${b}を引く。`}
+    else if(t===1){const a=2+R(4),b=1+R(9);q=`ある数に${b}を足して${a}倍すると${(x+b)*a}になる。ある数は?`;ex=`${(x+b)*a}÷${a}−${b}=${x}`;hn=`まず${a}で割る。`}
+    else{const a=2+R(3),b=1+R(5),k=(a-1)*x+b;q=`ある数の${a}倍に${b}を足した数は、ある数に${k}を足した数と同じ。ある数は?`;ex=`${a}x+${b}=x+${k}より、${a-1}x=${k-b}。x=${x}`;hn='ある数をxとして、式を作れ。'}
+    return {num:x,ans:String(x),q:`問題だ。${q}`,h:['式にすると分かりやすい。',hn],ex:`${ex}。`}},
   seq(lv){
-    const G=[()=>{const s=1+Math.random()*9|0,d=2+Math.random()*7|0;return {a:[0,1,2,3,4].map(i=>s+d*i),ex:`毎回${d}ずつ増えている`,hn:'足し算の規則だ。'}},
-      ()=>{const s=1+Math.random()*3|0,r=2+(Math.random()<.5?0:1);return {a:[0,1,2,3,4].map(i=>s*r**i),ex:`毎回${r}倍になっている`,hn:'かけ算の規則だ。'}},
-      ()=>{const n=1+Math.random()*5|0;return {a:[0,1,2,3,4].map(i=>(n+i)**2),ex:'同じ数どうしを掛けた数(平方数)が並んでいる',hn:'同じ数どうしを掛けた数だ。'}},
-      ()=>{const s=1+Math.random()*5|0;return {a:[0,1,3,6,10].map(x=>s+x),ex:'増える幅が1、2、3、4と大きくなっている',hn:'差が少しずつ変わっている。'}},
-      ()=>{const a=1+Math.random()*3|0,b=a+(Math.random()<.5?1:2);const r=[a,b];for(let i=2;i<6;i++)r.push(r[i-1]+r[i-2]);return {a:r.slice(0,5),ex:'前の2つの数を足した数が次に来る',hn:'前の2つの数に注目しろ。'}},
-      ()=>{const P=[2,3,5,7,11,13,17,19,23];const o=Math.random()*3|0;return {a:P.slice(o,o+5),ex:'素数(1と自分でしか割れない数)が順に並んでいる',hn:'割り切れない数ばかりだ。'}}];
-    const g=(lv===1?[G[0],G[1]]:lv===2?[G[0],G[1],G[2],G[3]]:[G[2],G[3],G[4],G[5]])[0]&&rnd(lv===1?[G[0],G[1]]:lv===2?[G[1],G[2],G[3]]:[G[2],G[3],G[4],G[5]]);
-    const p=g(),show=p.a.slice(0,4),ans=p.a[4];
+    const G=[()=>{const s=3+R(20),d=3+R(10);return{a:[0,1,2,3,4].map(i=>s+d*i),ex:`毎回${d}ずつ増えている`,hn:'足し算の規則だ。'}},
+      ()=>{const s=2+R(3),r=2+R(2);return{a:[0,1,2,3,4].map(i=>s*r**i),ex:`毎回${r}倍になっている`,hn:'かけ算の規則だ。'}},
+      ()=>{const n=2+R(5);return{a:[0,1,2,3,4].map(i=>(n+i)**2),ex:'同じ数どうしを掛けた数(平方数)が並んでいる',hn:'同じ数どうしを掛けた数だ。'}},
+      ()=>{const s=1+R(9),d=2+R(3);return{a:[0,1,2,3,4,5].reduce((r,i)=>{r.push(i?r[i-1]+d+2*(i-1):s);return r},[]),ex:`増える幅が${d}、${d+2}、${d+4}と2ずつ大きくなっている`,hn:'増える幅に注目しろ。'}},
+      ()=>{const s=1+R(3);const a=[s];for(let i=1;i<5;i++)a.push(a[i-1]*2+1);return{a,ex:'前の数を2倍して1を足している',hn:'2倍してから、小さい数を足している。'}},
+      ()=>{const a=2+R(3),b=a+1+R(3),r=[a,b];for(let i=2;i<6;i++)r.push(r[i-1]+r[i-2]);return{a:r,ex:'前の2つの数を足した数が次に来る',hn:'前の2つの数に注目しろ。'}},
+      ()=>{const a=2+R(4);let v=1+R(4);const r=[v];for(let i=1;i<6;i++){v=i%2?v+a:v*2;r.push(v)}return{a:r,ex:`「+${a}」と「×2」が交互に続いている`,hn:'足し算とかけ算が交互に出てくる。'}},
+      ()=>{const n=1+R(3);return{a:[0,1,2,3,4].map(i=>(n+i)**3),ex:'同じ数を3回掛けた数(立方数)が並んでいる',hn:'同じ数を3回掛けた数だ。'}},
+      ()=>{const o=R(3);return{a:[0,1,2,3,4,5].map(i=>(o+i+1)*(o+i+2)/2),ex:'1+2+3…と足していった数(三角数)が並んでいる',hn:'増える幅が1ずつ大きくなる。'}},
+      ()=>{const P=[2,3,5,7,11,13,17,19,23,29],o=R(3);return{a:P.slice(o,o+6),ex:'素数(1と自分でしか割れない数)が順に並んでいる',hn:'割り切れない数ばかりだ。'}},
+      ()=>{const s=1+R(4),m=[10,100][R(2)];return{a:[0,1,2,3,4,5].map(i=>i%2?m*(s+(i-1)/2):s+i/2),ex:`1つおきに、${s}から1ずつ増える数と、${m}ずつ増える数が交互に並んでいる`,hn:'1つおきに2つの列が混ざっている。'}}];
+    const pool=lv===1?[0,1,2,3,4]:lv===2?[2,3,4,5,6,8,10]:[5,6,7,9,10,3,4];
+    const p=G[rnd(pool)](),show=p.a.slice(0,-1),ans=p.a[p.a.length-1];
     return {num:ans,ans:String(ans),q:`規則を見抜け。${show.join('、')}。次の数字は?`,h:['となり同士の差や倍率を見比べろ。',p.hn],ex:`${p.ex}。`}}
 };
 let cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};
 const czLv=()=>1+(cz.score>=3)+(cz.score>=7);
 const hs=(t,e)=>{stopAll();const m=gen;tm={};say(t);B.dataset.e=e||'smug';enq(t,m);finish(m)};
-function newPuzzle(){const lv=czLv(),T=lv===1?['rev','shift','seq','ana']:['rev','shift','num','ana','seq'];let t;do{t=rnd(T)}while(t===cz.lt&&T.length>1);cz.lt=t;return PZ[t](lv)}
+function newPuzzle(){const lv=czLv(),T=lv===1?['rev','shift','num','ana','seq','eq','enshift']:['rev','shift','num','ana','seq','eq','enshift','ennum','combo'];let t;do{t=rnd(T)}while(t===cz.lt&&T.length>1);cz.lt=t;return PZ[t](lv)}
 function cipherNext(pre,e){cz.z=newPuzzle();cz.tries=0;cz.hints=0;cz.n++;hs(`${pre}第${cz.n}問。${cz.z.q}`,e||'think')}
 function judge(q,z){
   if(z.num!=null){const ns=(kanjiNum(q.normalize('NFKC')).match(/\d+/g)||[]).map(Number);return ns.includes(z.num)}
@@ -255,21 +279,6 @@ function cipherTurn(q){
   if(cz.tries===3){const h=z.h[cz.hints++];return hs(`違う。ヒントをやろう。${h||''}`,'sweat')}
   hs(cz.tries===1?'違う。もう一度考えろ。ヒントが欲しければ、ヒントと言え。':rnd(['惜しくない。別の角度から見ろ。','そうじゃない。落ち着いて考えろ。']),'sweat');
 }
-
-/* 表情: 状況(感情タグ・状態)に合わせて画像を切り替える。同じ感情でも数秒ごとにポーズを変える */
-const FD='face/',ZK=['z_think','z_surprise','z_sweat'],
-  POOL={idle:['smug_a','happy_a'],listen:['smug_a','point_a'],smug:['smug_a','point_a'],happy:['happy_a','fist'],serious:['point_b','fist','point_a'],think:['z_think'],surprise:['z_surprise'],sweat:['z_sweat']};
-[...new Set(Object.values(POOL).flat())].forEach(n=>{new Image().src=FD+n+'.webp'});
-let fkey='idle',fcur='smug_a',ftop=1,poseEl=$('#pose');
-function pick(k){const p=POOL[k]||POOL.idle;let c=p[Math.random()*p.length|0];for(let i=0;i<5&&p.length>1&&c===fcur;i++)c=p[Math.random()*p.length|0];return c}
-function showFace(n){
-  if(n===fcur)return;fcur=n;
-  if(ZK.includes(n)){$('#zimg').src=FD+n+'.webp';B.classList.add('zm');const z=$('#zoom');z.classList.remove('fl');void z.offsetWidth;z.classList.add('fl');return}
-  const nx=$(ftop?'#ex2':'#ex1'),pv=$(ftop?'#ex1':'#ex2');ftop=ftop?0:1;
-  nx.src=FD+n+'.webp';B.classList.remove('zm');nx.classList.add('on');pv.classList.remove('on')}
-function faceFor(){const e=B.dataset.e,s=B.dataset.s;if(e&&POOL[e])return e;if(s==='think')return'think';if(s==='listen')return'listen';return'idle'}
-new MutationObserver(()=>{const k=faceFor();if(k!==fkey||B.classList.contains('zm')!==ZK.includes(fcur)){fkey=k;fcur=fcur===''?'':fcur;showFace(pick(k))}}).observe(B,{attributes:true,attributeFilter:['data-e','data-s']});
-setInterval(()=>{const p=POOL[fkey];if(p&&p.length>1&&(speaking||Math.random()<.35))showFace(pick(fkey))},3200);
 
 /* 背景: 背景画像(青い爆発)+ 漂う結晶・泡・走る光の線・声に反応する発光 */
 const cv=$('#bg'),cx=cv.getContext('2d'),ch=$('#char'),BG=new Image();BG.src='bg.jpg';
@@ -313,7 +322,6 @@ function draw(ts){
   // 声の波形リング
   const R=Math.min(W*.4,210);cx.lineWidth=1.5+lv*2;cx.strokeStyle=`rgba(0,229,255,${.3+lv*.6})`;cx.beginPath();
   for(let i=0;i<=90;i++){const a=i/90*6.2832,r=R+(Math.sin(a*6+t*3)*3+Math.sin(a*11-t*5)*2)*(.3+lv*2.4);cx[i?'lineTo':'moveTo'](mx+Math.cos(a)*r,my+Math.sin(a)*r)}cx.stroke();
-  poseEl.style.transform=`scale(${1+lv*.03},${1-lv*.018})`;
   ch.style.translate=`${px*8}px ${py*5}px`;requestAnimationFrame(draw)}
 requestAnimationFrame(draw);
 
@@ -325,7 +333,7 @@ function card(){
   g.strokeStyle='rgba(0,229,255,.12)';for(let i=0;i<=1080;i+=54){g.beginPath();g.moveTo(i,0);g.lineTo(i,1350);g.moveTo(0,i);g.lineTo(1080,i);g.stroke()}
   g.fillStyle='#00e5ff';g.font='bold 40px sans-serif';g.fillText('AI HAYATO',70,100);g.fillStyle='#e8f4ff';g.font='bold 52px sans-serif';
   let y=220,ln='';for(const ch of last){if(g.measureText(ln+ch).width>940){g.fillText(ln,70,y);y+=80;ln=''}ln+=ch}g.fillText(ln,70,y);
-  {const zm=B.classList.contains('zm'),im=zm?$('#zimg'):document.querySelector('#pose img.on'),dw=zm?900:760,dh=dw*(im.naturalHeight/im.naturalWidth||.83);g.drawImage(im,(1080-dw)/2,y+50,dw,dh)}
+  g.drawImage($('#char img'),345,y+60,390,615);
   c.toBlob(b=>{const f=new File([b],'hayato.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hayato.png';a.click()}})}
 
 /* 操作 */
