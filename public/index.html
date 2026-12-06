@@ -25,13 +25,24 @@ h1{font:700 17px Orbitron,sans-serif;letter-spacing:.14em;color:var(--cyan)}
 .ring.r3{width:min(72vw,330px);border:2px solid transparent;border-top-color:var(--cyan);border-bottom-color:var(--blue);box-shadow:none;animation:spin 9s linear infinite}
 body[data-s=think] .ring.r3{animation-duration:1.2s}
 @keyframes spin{to{rotate:360deg}}
-#char{position:relative;height:min(100%,560px);aspect-ratio:950/1500;animation:bob 4s ease-in-out infinite;transform-origin:50% 95%;filter:drop-shadow(0 0 24px rgba(0,229,255,.35))}
+#char{position:relative;width:min(104%,600px);aspect-ratio:720/600;animation:bob 4s ease-in-out infinite;transform-origin:50% 95%;filter:drop-shadow(0 0 24px rgba(0,229,255,.35))}
 body[data-s=speak] #char{animation:talk .9s ease-in-out infinite}
 body[data-s=listen] #char{animation:lean 2.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes talk{0%,100%{transform:translateY(0) rotate(-1deg)}25%{transform:translateY(-6px) scale(1.01)}50%{transform:translateY(0) rotate(1.2deg)}75%{transform:translateY(-4px) scale(1.01)}}
 @keyframes lean{50%{transform:translateY(-3px) rotate(-2.5deg)}}
-#char img,#char svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#pose{position:absolute;inset:0;transform-origin:50% 92%;will-change:transform}
+#pose img{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .35s ease,transform .35s ease;transform:scale(.985)}
+#pose img.on{opacity:1;transform:none}
+body.zm #pose{opacity:0;transition:opacity .15s}
+#zoom{position:absolute;left:3%;right:3%;top:4%;aspect-ratio:626/440;opacity:0;pointer-events:none;transform:scale(.88) skewX(-4deg);transition:opacity .2s,transform .28s cubic-bezier(.2,1.4,.4,1);filter:drop-shadow(0 0 20px rgba(0,229,255,.6))}
+body.zm #zoom{opacity:1;transform:none}
+#zoom i,#zoom img{position:absolute;clip-path:polygon(6% 0,100% 0,100% 88%,94% 100%,0 100%,0 12%)}
+#zoom i{inset:0;background:linear-gradient(135deg,#00e5ff,#1e6bff 55%,#7ff)}
+#zoom img{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover}
+#zoom::after{content:"";position:absolute;inset:3px;clip-path:polygon(6% 0,100% 0,100% 88%,94% 100%,0 100%,0 12%);background:repeating-linear-gradient(0deg,rgba(0,229,255,.07) 0 2px,transparent 2px 5px)}
+#zoom.fl{animation:fl .32s steps(2)}
+@keyframes fl{0%{filter:brightness(2.2) drop-shadow(0 0 30px #fff);transform:translateX(-10px) skewX(-8deg)}50%{transform:translateX(6px)}100%{filter:drop-shadow(0 0 20px rgba(0,229,255,.6))}}
 #char::before{content:"";position:absolute;inset:-35%;z-index:-1;opacity:0;transition:.3s;background:repeating-conic-gradient(from 0deg at 50% 45%,rgba(0,229,255,.25) 0 2deg,transparent 2deg 9deg);-webkit-mask-image:radial-gradient(circle,transparent 28%,#000 72%);mask-image:radial-gradient(circle,transparent 28%,#000 72%)}
 body[data-e=surprise] #char::before,body[data-e=serious] #char::before{opacity:1}
 #fx i{position:absolute;opacity:0;transition:.25s;font-style:normal}
@@ -70,22 +81,8 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
 <main id="stage">
   <div class="ring r2"></div><div class="ring"></div><div class="ring r3"></div>
   <div id="char">
-    <img src="hayato.png" alt="ハヤト">
-    <svg viewBox="0 0 950 1500" preserveAspectRatio="none" aria-hidden="true">
-      <!-- 口:元の口を肌色で消して、開いた口を重ねる -->
-      <ellipse id="mp" cx="490" cy="803" rx="138" ry="27" fill="#fdeedf" style="display:none"/>
-      <g stroke="#111" stroke-width="9" stroke-linejoin="round">
-        <ellipse id="m1" cx="490" cy="806" rx="40" ry="14" fill="#5a1e1e" style="display:none"/>
-        <ellipse id="m2" cx="490" cy="808" rx="50" ry="26" fill="#5a1e1e" style="display:none"/>
-        <ellipse id="m3" cx="490" cy="810" rx="56" ry="38" fill="#5a1e1e" style="display:none"/>
-      </g>
-      <ellipse id="tg" cx="490" cy="826" rx="30" ry="11" fill="#e8727a" style="display:none"/>
-      <!-- まばたき:目を肌色で消して、閉じた目の線を描く -->
-      <g id="blink" style="display:none" fill="#fdeedf">
-        <polygon points="246,633 412,644 412,702 246,702"/>
-        <polygon points="554,643 702,620 702,702 554,702"/>
-      </g>
-    </svg>
+    <div id="pose"><img id="ex1" class="on" src="face/smug_a.webp" alt="ハヤト"><img id="ex2" alt=""></div>
+    <div id="zoom"><i></i><img id="zimg" alt=""></div>
     <div id="fx"><i class="ex">!</i><i class="qm">?</i><i class="sw"></i><i class="sp">✦</i></div>
   </div>
 </main>
@@ -121,10 +118,9 @@ function sfx(a){if(!ac)return;a.forEach((f,i)=>{const o=ac.createOscillator(),g=
 
 /* 口パク・まばたき */
 const show=(id,on)=>{$(id).style.display=on?'':'none'};
-function mouth(n){show('#mp',n);[1,2,3].forEach(i=>show('#m'+i,i===n));show('#tg',n===3)}
-const talkStart=()=>{clearInterval(mt);mt=setInterval(()=>mouth(Math.random()<.18?0:1+Math.floor(Math.random()*3)),115)};
-const talkStop=()=>{clearInterval(mt);mouth(0)};
-(function blink(){setTimeout(()=>{show('#blink',true);setTimeout(()=>show('#blink',false),130);blink()},2500+Math.random()*3500)})();
+function mouth(){}
+const talkStart=()=>{clearInterval(mt);mt=setInterval(()=>{lv=Math.max(lv,.25+Math.random()*.55)},120)};
+const talkStop=()=>{clearInterval(mt)};
 function lip(){if(!cur)return mouth(0);const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const v of d)s+=(v-128)**2;const r=Math.sqrt(s/d.length)/128;lv=Math.max(lv,Math.min(1,r*5));mouth(r>.2?3:r>.1?2:r>.03?1:0);requestAnimationFrame(lip)}
 
 /* 音声: Gemini TTS(高音質) → だめならiPhone内蔵音声に自動で切替 */
@@ -238,7 +234,7 @@ let cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};
 const czLv=()=>1+(cz.score>=3)+(cz.score>=7);
 const hs=(t,e)=>{stopAll();const m=gen;tm={};say(t);B.dataset.e=e||'smug';enq(t,m);finish(m)};
 function newPuzzle(){const lv=czLv(),T=lv===1?['rev','shift','seq','ana']:['rev','shift','num','ana','seq'];let t;do{t=rnd(T)}while(t===cz.lt&&T.length>1);cz.lt=t;return PZ[t](lv)}
-function cipherNext(pre){cz.z=newPuzzle();cz.tries=0;cz.hints=0;cz.n++;hs(`${pre}第${cz.n}問。${cz.z.q}`,'think')}
+function cipherNext(pre,e){cz.z=newPuzzle();cz.tries=0;cz.hints=0;cz.n++;hs(`${pre}第${cz.n}問。${cz.z.q}`,e||'think')}
 function judge(q,z){
   if(z.num!=null){const ns=(kanjiNum(q.normalize('NFKC')).match(/\d+/g)||[]).map(Number);return ns.includes(z.num)}
   const t=nz(q),s=t.replace(/(だと思います|だと思う|ですかね|ですか|かなあ|かな|でしょう|でしょ|ですよ|です|だよ|だね|だ|かも)$/,'');
@@ -248,37 +244,76 @@ function cipherTurn(q){
   sfx([520,780]);say(q,'あなた');idle=Date.now();chat=0;const t=nz(q);
   if(/^(通常|ふつう)|やめ|終了|おわり|もういい/.test(t)){mode='chat';document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m==='chat'));return hs(`暗号ゲーム終了だ。${cz.score}問正解。なかなかの腕だった。`)}
   if(!cz.z)return cipherNext('始めるぞ。');
-  const z=cz.z,rev=pre=>{cz.streak=0;cipherNext(`${pre}答えは「${z.ans}」。${z.ex}次にいくぞ。`)};
+  const z=cz.z,rev=pre=>{cz.streak=0;cipherNext(`${pre}答えは「${z.ans}」。${z.ex}次にいくぞ。`,'smug')};
   if(/次の問題|つぎのもんだい|つぎ$|^次$|パス|ぱす|スキップ/.test(t))return rev('パスか。');
   if(/わからない|分からない|わかんない|ギブ|ぎぶ|答え(を)?(教えて|は)|こたえ(を)?(教えて|は)/.test(t))return rev('降参か。');
-  if(/ヒント|ひんと/.test(t)){const h=z.h[cz.hints++];return hs(h?`ヒントだ。${h}`:'ヒントはもう無い。降参なら「わからない」と言え。','think')}
+  if(/ヒント|ひんと/.test(t)){const h=z.h[cz.hints++];return hs(h?`ヒントだ。${h}`:'ヒントはもう無い。降参なら「わからない」と言え。','serious')}
   if(judge(q,z)){cz.score++;cz.streak++;sfx([880,1180,1560]);const L=['正解だ。さすがだな。','その通り。見事だ。','正解。やるじゃないか。','当たりだ。なかなか鋭い。'];
-    cipherNext(`${rnd(L)}答えは「${z.ans}」。${z.ex}${cz.streak>=3?cz.streak+'連続正解。別班に欲しい人材だ。':''}次だ。`);return}
+    cipherNext(`${rnd(L)}答えは「${z.ans}」。${z.ex}${cz.streak>=3?cz.streak+'連続正解。別班に欲しい人材だ。':''}次だ。`,'happy');return}
   cz.tries++;
   if(cz.tries>=5)return rev('時間切れだ。');
   if(cz.tries===3){const h=z.h[cz.hints++];return hs(`違う。ヒントをやろう。${h||''}`,'sweat')}
   hs(cz.tries===1?'違う。もう一度考えろ。ヒントが欲しければ、ヒントと言え。':rnd(['惜しくない。別の角度から見ろ。','そうじゃない。落ち着いて考えろ。']),'sweat');
 }
 
-/* 背景: 夜景の視差・データ粒子・ホログラム床・音に反応する波形 */
-const cv=$('#bg'),cx=cv.getContext('2d'),ch=$('#char');let W,H,D,bl=[],pt=[],px=0,py=0,tx=0,ty=0;
-function rs(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);bl=[];
-  for(let l=0;l<2;l++){let x=-30;while(x<W+60){const w=20+Math.random()*34;bl.push({l,x,w,h:(l?50:90)+Math.random()*(l?110:190),s:Math.random()*99|0});x+=w+2}}
-  pt=Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H,v:.15+Math.random()*.5,r:.4+Math.random()*1.5}))}
+/* 表情: 状況(感情タグ・状態)に合わせて画像を切り替える。同じ感情でも数秒ごとにポーズを変える */
+const FD='face/',ZK=['z_think','z_surprise','z_sweat'],
+  POOL={idle:['smug_a','happy_a'],listen:['smug_a','point_a'],smug:['smug_a','point_a'],happy:['happy_a','fist'],serious:['point_b','fist','point_a'],think:['z_think'],surprise:['z_surprise'],sweat:['z_sweat']};
+[...new Set(Object.values(POOL).flat())].forEach(n=>{new Image().src=FD+n+'.webp'});
+let fkey='idle',fcur='smug_a',ftop=1,poseEl=$('#pose');
+function pick(k){const p=POOL[k]||POOL.idle;let c=p[Math.random()*p.length|0];for(let i=0;i<5&&p.length>1&&c===fcur;i++)c=p[Math.random()*p.length|0];return c}
+function showFace(n){
+  if(n===fcur)return;fcur=n;
+  if(ZK.includes(n)){$('#zimg').src=FD+n+'.webp';B.classList.add('zm');const z=$('#zoom');z.classList.remove('fl');void z.offsetWidth;z.classList.add('fl');return}
+  const nx=$(ftop?'#ex2':'#ex1'),pv=$(ftop?'#ex1':'#ex2');ftop=ftop?0:1;
+  nx.src=FD+n+'.webp';B.classList.remove('zm');nx.classList.add('on');pv.classList.remove('on')}
+function faceFor(){const e=B.dataset.e,s=B.dataset.s;if(e&&POOL[e])return e;if(s==='think')return'think';if(s==='listen')return'listen';return'idle'}
+new MutationObserver(()=>{const k=faceFor();if(k!==fkey||B.classList.contains('zm')!==ZK.includes(fcur)){fkey=k;fcur=fcur===''?'':fcur;showFace(pick(k))}}).observe(B,{attributes:true,attributeFilter:['data-e','data-s']});
+setInterval(()=>{const p=POOL[fkey];if(p&&p.length>1&&(speaking||Math.random()<.35))showFace(pick(fkey))},3200);
+
+/* 背景: 背景画像(青い爆発)+ 漂う結晶・泡・走る光の線・声に反応する発光 */
+const cv=$('#bg'),cx=cv.getContext('2d'),ch=$('#char'),BG=new Image();BG.src='bg.jpg';
+let W,H,D,pt=[],sh=[],bu=[],px=0,py=0,tx=0,ty=0;
+function mkShard(z){const n=5+(Math.random()*2|0),v=[];for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.5,r=.6+Math.random()*.5;v.push([Math.cos(a)*r,Math.sin(a)*r])}
+  return {x:Math.random()*W,y:Math.random()*H,z,r:(3+Math.random()*7)*(.5+z*1.1),a:Math.random()*6,va:(Math.random()-.5)*.01,vy:.05+Math.random()*.2*(.4+z),v,tw:Math.random()*9}}
+function rs(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);
+  pt=Array.from({length:50},()=>({x:Math.random()*W,y:Math.random()*H,v:.15+Math.random()*.5,r:.4+Math.random()*1.5}));
+  sh=Array.from({length:30},(_,i)=>mkShard(i%3/2));
+  bu=Array.from({length:22},()=>({x:Math.random()*W,y:Math.random()*H,r:2+Math.random()*9,v:.08+Math.random()*.3,z:Math.random()}))}
 rs();addEventListener('resize',rs);
 addEventListener('deviceorientation',e=>{tx=Math.max(-1,Math.min(1,(e.gamma||0)/25));ty=Math.max(-1,Math.min(1,((e.beta||45)-45)/25))});
 addEventListener('pointermove',e=>{tx=(e.clientX/W-.5)*2;ty=(e.clientY/H-.5)*2});
 function draw(ts){
   const t=ts/1000,s=B.dataset.s;px+=(tx-px)*.06;py+=(ty-py)*.06;lv*=.93;if(s==='think')lv=Math.max(lv,.25+Math.sin(t*8)*.1);
-  cx.clearRect(0,0,W,H);const base=H*.66;
-  for(const b of bl){const o=px*(b.l?10:24),y=base-b.h+(b.l?0:26);cx.fillStyle=b.l?'rgba(8,36,96,.45)':'rgba(5,22,66,.7)';cx.fillRect(b.x+o,y,b.w,H);cx.strokeStyle='rgba(0,229,255,.18)';cx.strokeRect(b.x+o,y,b.w,H);
-    cx.fillStyle='rgba(0,229,255,.5)';for(let j=0;j*12+y+8<base+20;j++)for(let i=0;i<b.w/10-.5;i++)if((i*7+j*13+b.s)%5<1&&((t*.3+b.s+i+j)%7>.4))cx.fillRect(b.x+o+4+i*10,y+8+j*12,3,4)}
-  const cr=ch.getBoundingClientRect(),mx=cr.left+cr.width/2,my=cr.top+cr.height*.45;
-  cx.fillStyle='rgba(0,229,255,.7)';for(const p of pt){if(s==='think'){p.x+=(mx-p.x)*.012;p.y+=(my-p.y)*.012}else p.y-=p.v;if(p.y<-5){p.y=H+5;p.x=Math.random()*W}cx.globalAlpha=.25+p.r/3;cx.beginPath();cx.arc(p.x+px*14,p.y,p.r,0,7);cx.fill()}cx.globalAlpha=1;
-  const fy=cr.bottom-8,fw=cr.width*.62,e=(t%2)/2;cx.lineWidth=2;cx.strokeStyle='rgba(0,229,255,.55)';cx.fillStyle='rgba(0,150,255,.14)';
-  cx.beginPath();cx.ellipse(mx,fy,fw,fw*.17,0,0,7);cx.fill();cx.stroke();cx.strokeStyle=`rgba(0,229,255,${.5*(1-e)})`;cx.beginPath();cx.ellipse(mx,fy,fw*(.4+e*.9),fw*(.4+e*.9)*.17,0,0,7);cx.stroke();
-  const R=Math.min(W*.4,210);cx.lineWidth=1.5+lv*2;cx.strokeStyle=`rgba(0,229,255,${.35+lv*.6})`;cx.beginPath();
+  cx.clearRect(0,0,W,H);
+  const cr=ch.getBoundingClientRect(),mx=cr.left+cr.width/2,my=cr.top+cr.height*.46;
+  // 背景画像(ゆっくり呼吸・視差・声で少し脈動)
+  if(BG.complete&&BG.naturalWidth){const k=Math.max(W/1080,H/1920)*(1.1+Math.sin(t*.25)*.012+lv*.02),dw=1080*k,dh=1920*k;cx.drawImage(BG,(W-dw)/2+px*22,(H-dh)/2+py*16,dw,dh)}
+  // 声・思考に反応する発光
+  cx.globalCompositeOperation='lighter';
+  const R0=Math.max(W,H)*.5,g=cx.createRadialGradient(mx,my,10,mx,my,R0);g.addColorStop(0,`rgba(70,150,255,${.1+lv*.3})`);g.addColorStop(.5,`rgba(30,90,230,${.04+lv*.12})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // 走る光の線(背景の横線に重ねる)
+  for(let i=0;i<10;i++){const y=H*(.04+i*.105)+Math.sin(t*.6+i)*3,x=((t*(60+i*23)+i*190)%(W+300))-150,lg=cx.createLinearGradient(x-120,0,x+120,0);lg.addColorStop(0,'rgba(120,190,255,0)');lg.addColorStop(.5,`rgba(170,215,255,${.22+lv*.3})`);lg.addColorStop(1,'rgba(120,190,255,0)');cx.strokeStyle=lg;cx.lineWidth=1;cx.beginPath();cx.moveTo(x-120,y);cx.lineTo(x+120,y);cx.stroke()}
+  cx.globalCompositeOperation='source-over';
+  // 結晶(3層の奥行き)
+  for(const q of sh){q.y-=q.vy*(1+lv*3);q.a+=q.va;if(q.y<-20){q.y=H+20;q.x=Math.random()*W}
+    const o=px*(10+q.z*46),x=q.x+o,y=q.y+py*(6+q.z*20),tw=.55+.45*Math.sin(t*1.3+q.tw);
+    cx.save();cx.translate(x,y);cx.rotate(q.a);cx.scale(1,.8+.2*Math.cos(q.a*2));
+    cx.globalAlpha=(.35+q.z*.55)*tw;cx.beginPath();q.v.forEach(([a,b],i)=>cx[i?'lineTo':'moveTo'](a*q.r,b*q.r));cx.closePath();
+    const gg=cx.createLinearGradient(-q.r,-q.r,q.r,q.r);gg.addColorStop(0,'#fffaf0');gg.addColorStop(.55,'#d8dfef');gg.addColorStop(1,'#5a78b8');cx.fillStyle=gg;cx.fill();
+    cx.globalAlpha*=.8;cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=.6;cx.stroke();cx.restore()}
+  cx.globalAlpha=1;
+  // 泡
+  for(const b of bu){b.y-=b.v;if(b.y<-15){b.y=H+15;b.x=Math.random()*W}const x=b.x+px*(8+b.z*30),y=b.y;
+    cx.globalAlpha=.35+b.z*.4;cx.strokeStyle='rgba(205,228,255,.8)';cx.lineWidth=1;cx.beginPath();cx.arc(x,y,b.r,0,7);cx.stroke();
+    cx.fillStyle='rgba(120,170,255,.12)';cx.fill();cx.strokeStyle='rgba(255,255,255,.9)';cx.beginPath();cx.arc(x,y,b.r*.68,3.6,4.5);cx.stroke()}
+  cx.globalAlpha=1;
+  // 光の粒(考え中は顔に集まる)
+  cx.fillStyle='rgba(150,225,255,.8)';for(const p of pt){if(s==='think'){p.x+=(mx-p.x)*.012;p.y+=(my-p.y)*.012}else p.y-=p.v;if(p.y<-5){p.y=H+5;p.x=Math.random()*W}cx.globalAlpha=.25+p.r/3;cx.beginPath();cx.arc(p.x+px*14,p.y,p.r,0,7);cx.fill()}cx.globalAlpha=1;
+  // 声の波形リング
+  const R=Math.min(W*.4,210);cx.lineWidth=1.5+lv*2;cx.strokeStyle=`rgba(0,229,255,${.3+lv*.6})`;cx.beginPath();
   for(let i=0;i<=90;i++){const a=i/90*6.2832,r=R+(Math.sin(a*6+t*3)*3+Math.sin(a*11-t*5)*2)*(.3+lv*2.4);cx[i?'lineTo':'moveTo'](mx+Math.cos(a)*r,my+Math.sin(a)*r)}cx.stroke();
+  poseEl.style.transform=`scale(${1+lv*.03},${1-lv*.018})`;
   ch.style.translate=`${px*8}px ${py*5}px`;requestAnimationFrame(draw)}
 requestAnimationFrame(draw);
 
@@ -290,7 +325,7 @@ function card(){
   g.strokeStyle='rgba(0,229,255,.12)';for(let i=0;i<=1080;i+=54){g.beginPath();g.moveTo(i,0);g.lineTo(i,1350);g.moveTo(0,i);g.lineTo(1080,i);g.stroke()}
   g.fillStyle='#00e5ff';g.font='bold 40px sans-serif';g.fillText('AI HAYATO',70,100);g.fillStyle='#e8f4ff';g.font='bold 52px sans-serif';
   let y=220,ln='';for(const ch of last){if(g.measureText(ln+ch).width>940){g.fillText(ln,70,y);y+=80;ln=''}ln+=ch}g.fillText(ln,70,y);
-  g.drawImage($('#char img'),345,y+60,390,615);
+  {const zm=B.classList.contains('zm'),im=zm?$('#zimg'):document.querySelector('#pose img.on'),dw=zm?900:760,dh=dw*(im.naturalHeight/im.naturalWidth||.83);g.drawImage(im,(1080-dw)/2,y+50,dw,dh)}
   c.toBlob(b=>{const f=new File([b],'hayato.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hayato.png';a.click()}})}
 
 /* 操作 */
@@ -317,7 +352,7 @@ $('#send').onclick=sendTxt;$('#in').onkeydown=e=>{if(e.key==='Enter'&&!e.isCompo
 $('#hq').onclick=e=>{hq=!hq;fails=0;e.currentTarget.setAttribute('aria-pressed',hq)};
 $('#nm').onclick=()=>{askName=true;hs('新しい名前を教えろ。聞き取りが怪しいから、ひらがなで言うか、文字入力で頼む。','smug')};$('#cd').onclick=card;$('#cam').onclick=()=>$('#fi').click();
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));history=[];
-  if(!busy&&mode==='news')ask('今日の気になるニュースを1つ報告して。');if(!busy&&mode==='cipher'){cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};cipherNext('暗号ゲームを始めるぞ。答えは声で言え。ヒント、パス、わからない、も使える。')}});
+  if(!busy&&mode==='news')ask('今日の気になるニュースを1つ報告して。');if(!busy&&mode==='cipher'){cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};cipherNext('暗号ゲームを始めるぞ。答えは声で言え。ヒント、パス、わからない、も使える。','serious')}});
 $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,768/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   const q=$('#in').value.trim()||'この写真について、見たままを教えて。';$('#in').value='';ask(q,c.toDataURL('image/jpeg',.8).split(',')[1])};im.src=URL.createObjectURL(f);e.target.value=''};
 speechSynthesis.getVoices();
