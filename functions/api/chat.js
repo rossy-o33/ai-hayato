@@ -2,7 +2,7 @@ const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'Content-Ty
 export async function onRequestPost({request,env}){
   try{
     if(env.APP_PASSCODE&&request.headers.get('x-pass')!==env.APP_PASSCODE)return J({error:'合言葉が違います。'},401);
-    const {messages,mode,name,facts,img}=await request.json();
+    const {messages,mode,name,facts,img,nc}=await request.json();
     if(!Array.isArray(messages)||!messages.length)return J({error:'データ不正'},400);
     if(!env.GEMINI_API_KEY)return J({error:'APIキー未設定'},500);
     const contents=messages.map(m=>({role:m.role==='model'?'model':'user',parts:[{text:String(m.text).slice(0,800)}]}));
@@ -13,7 +13,9 @@ export async function onRequestPost({request,env}){
 自信に満ち、知的で少し生意気な口調(一人称は「僕」または「オレ」)で答えてください。
 【重要】音声読み上げされるため、1〜3文(60〜110文字以内)で簡潔・リズミカルに返答。マークダウン記号(*や#)は絶対に使わない。
 返答の先頭に感情タグを必ず1つ付ける: [smug]ドヤ顔 [think]考え中 [surprise]驚き [happy]嬉しい [serious]真剣 [sweat]焦り。
-${name?`相手の名前は「${String(name).slice(0,12)}」。たまに名前で呼ぶ。`:''}
+${name?`相手の名前は「${String(name).slice(0,12)}」。これが唯一の正しい名前で、表記も読みもこの通りに呼ぶ。会話履歴や覚えたことに別の呼び名があっても無視する。たまに名前で呼ぶ。`:''}
+${nc&&name?`名前に漢字が含まれ、音声認識の誤りの可能性があるので、返答の最初に「${String(name).slice(0,12)}で合っているか。違うなら、ひらがなで言い直してくれ」と確認する。`:''}
+相手が名前を教えた、または訂正したら、返答の最後に [[name:新しい名前]] を付ける(読み上げられない)。名前は [[mem:]] には入れない。
 ${Array.isArray(facts)&&facts.length?'相手について覚えていること: '+facts.slice(0,8).map(f=>String(f).slice(0,40)).join(' / '):''}
 相手が「覚えて」と頼んだ、または自分について新しい事実を話したら、返答の最後に [[mem:短い事実]] を付ける(読み上げられない)。
 ${modeTxt}`;
