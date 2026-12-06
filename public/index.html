@@ -96,6 +96,7 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
   <button class="chip" data-m="cipher" aria-pressed="false">暗号ゲーム</button>
   <button class="chip" id="cam">写真で質問</button>
   <button class="chip" id="cd">名言カード</button>
+  <button class="chip" id="nm">名前変更</button>
   <button class="chip" id="hq" aria-pressed="false">高音質</button>
 </div>
 <div id="txt"><input id="in" placeholder="文字で質問する" enterkeyhint="send" autocomplete="off"><button id="send">送信</button></div>
@@ -111,7 +112,7 @@ body[data-s=listen] #mic{background:radial-gradient(circle at 50% 35%,#00e5ff,#1
 <script>
 const $=s=>document.querySelector(s),B=document.body,st=$('#state'),cap=$('#cap'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},SS=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let history=[],busy=false,speaking=false,loop=false,rec=null,mt=null,ac,an,cur=null,gen=0,chain=Promise.resolve(),hq=false,fails=0,tm={},mdl="",mode='chat',last='',filler=null,idle=Date.now(),chat=0,askName=false,lv=0,name=LS('hn',''),facts=LS('hf',[]),pass=LS('hp','');
+let history=[],busy=false,speaking=false,loop=false,rec=null,mt=null,ac,an,cur=null,gen=0,chain=Promise.resolve(),hq=false,fails=0,tm={},mdl="",mode='chat',last='',filler=null,idle=Date.now(),chat=0,askName=false,lv=0,name=LS('hn',''),facts=LS('hf',[]),pass=LS('hp','');facts=facts.filter(f=>!/名前|呼び名/.test(f));
 const setS=(s,l)=>{B.dataset.s=s;st.textContent=l};
 const say=(t,who='ハヤト')=>{cap.innerHTML='';const s=document.createElement('small');s.textContent=who;cap.append(s,t);cap.scrollTop=cap.scrollHeight};
 
@@ -160,7 +161,9 @@ function getPass(){if(pass)return Promise.resolve(pass);return new Promise(r=>{c
 /* AIに質問(ストリーミング) */
 async function ask(q,img){
   if(busy)return;
-  if(askName){askName=false;name=q.replace(/^(僕は|私は|俺は|オレは|わたしは)/,'').replace(/(です|だよ|だ|といいます|と申します|って呼んで.*)[。！]?$/,'').slice(0,12);SS('hn',name);q='僕の名前は'+name+'。'}
+  let nc=false;
+  if(askName){askName=false;const n0=cleanName(q);if(n0){setName(n0);q='僕の名前は'+name+'。';nc=/[一-龥]/.test(name)}}
+  else{const nn=nameFrom(q);if(nn&&nn!==name)setName(nn);if(mode==='cipher'&&!img)return cipherTurn(q)}
   busy=true;stopAll();const my=gen;tm={t:performance.now()};idle=Date.now();chat=0;setS('think','考え中');sfx([520,780]);say(q,'あなた');
   history.push({role:'user',text:q});history=history.slice(-12);
   let full='',pos=0,first=false,emo='';
@@ -169,7 +172,7 @@ async function ask(q,img){
     return full.replace(/^\s*\[\w*\]?/,'').replace(/\[\[[\s\S]*?\]\]/g,'').replace(/\[\[[\s\S]*$/,'').trim()};
   try{
     const p=await getPass();
-    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);const r=await fetch('/api/chat',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-pass':p},body:JSON.stringify({messages:history,mode,name,facts,img})});clearTimeout(to);
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);const r=await fetch('/api/chat',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-pass':p},body:JSON.stringify({messages:history,mode,name,facts,img,nc})});clearTimeout(to);
     if(r.status===401){pass='';SS('hp','');throw new Error('合言葉が違います。もう一度話しかけてください。')}
     if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'エラーが発生しました');
     pass=p;SS('hp',p);mdl=(r.headers.get('x-model')||'').replace('gemini-','');
@@ -180,9 +183,81 @@ async function ask(q,img){
       if(!first){const m=t.match(/^[\s\S]*?[。！？!?]/);if(m){first=true;clearTimeout(ft);pos=m[0].length;enq(m[0],my)}}}
     clearTimeout(ft);const t=clean()||'うまく聞き取れなかったよ。もう一度頼む。';say(t);
     if(!first)enq(t,my);else enq(t.slice(pos),my);
-    for(const m of full.matchAll(/\[\[mem:(.+?)\]\]/g))if(!facts.includes(m[1])){facts.push(m[1]);facts=facts.slice(-8);SS('hf',facts)}
+    for(const m of full.matchAll(/\[\[mem:(.+?)\]\]/g))if(!facts.includes(m[1])&&!/名前|呼び名|呼んで/.test(m[1])){facts.push(m[1]);facts=facts.slice(-8);SS('hf',facts)}
+    for(const m of full.matchAll(/\[\[name:(.+?)\]\]/g)){const n=cleanName(m[1]);if(n.length>=2&&n!==name&&nz(q).includes(nz(n)))setName(n)}
     history.push({role:'model',text:t});last=t;busy=false;finish(my);
   }catch(e){clearTimeout(ft);if(history.at(-1)?.role==='user')history.pop();busy=false;setS('idle','待機中');say(e.name==='AbortError'?'応答が遅すぎます。もう一度話しかけてください。':e.message)}
+}
+
+/* 名前の扱い: 名前は専用項目。訂正は必ず上書きし、古い名前は覚えたこと・会話履歴から消す */
+const cleanName=s=>String(s).normalize('NFKC').replace(/^(僕の名前は|私の名前は|俺の名前は|名前は|僕は|私は|俺は|オレは|わたしは|あたしは)/,'').replace(/(です|だよ|だ|といいます|と申します|って呼んで(くれ|ください)?|と呼んで(くれ|ください)?)[。！!]?$/,'').replace(/[。！!、\s「」『』]/g,'').slice(0,12);
+function setName(n){if(!n)return;const o=name;name=n;SS('hn',n);facts=facts.filter(f=>!/名前|呼び名/.test(f)&&!(o&&o!==n&&f.includes(o)));SS('hf',facts);if(o&&o!==n)history=history.map(m=>({...m,text:m.text.split(o).join(n)}))}
+function nameFrom(q){
+  let s=q.normalize('NFKC').replace(/\s/g,'').replace(/^(これからは?|今後は?|今からは?|いまからは?)/,'').replace(/^(僕|私|俺|オレ|わたし|あたし)のことは/,'');
+  const ctx=/名前|呼んで|よんで|呼び方|呼び名/.test(s)||(name&&s.includes(name)&&/(じゃなく|ではなく|違う|ちがう|間違)/.test(s));
+  if(!ctx)return '';
+  const N='([^、。！？!?「」『』]{2,10}?)',E='(?:です|だよ|だ|といいます|と申します|だって|なの|にして|に直して|に変えて|に修正して|で覚えて|で呼んで|と呼んで|って呼んで|ね|よ|$)',P='(?:名前は|僕は|私は|俺は|オレは|わたしは|あたしは)?';
+  for(const re of [new RegExp('(?:じゃなくて|ではなくて|ではなく|じゃなく|違う|ちがう)[、,]?'+P+N+E),new RegExp('名前(?:は|を)'+N+E),new RegExp(N+'(?:って|と|で)(?:呼んで|よんで)')]){
+    const m=s.match(re);if(m){const n=cleanName(m[1]);if(n.length>=2&&!/じゃ|ではな|違|ちが|間違|名前/.test(n))return n}}
+  return '';
+}
+
+/* 暗号ゲーム: 問題・答え・判定はすべてコードで行う(AIの作り話で問題と答えがずれるのを防ぐ) */
+const GOJ='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+const WD=[['さくら','桜','花'],['ひまわり','向日葵','花'],['ねこ','猫','動物'],['いぬ','犬','動物'],['きつね','狐','動物'],['たぬき','狸','動物'],['くま','熊','動物'],['さる','猿','動物'],['うま','馬','動物'],['へび','蛇','動物'],['かめ','亀','動物'],['うさぎ','兎','動物'],['らくだ','駱駝','動物'],['かもめ','鴎','鳥'],['ことり','小鳥','鳥'],['ふくろう','梟','鳥'],['さかな','魚','生き物'],['いるか','海豚','海の生き物'],['たこ','蛸','海の生き物'],['すし','寿司','食べ物'],['さけ','鮭','食べ物'],['たまご','卵','食べ物'],['たけのこ','筍','食べ物'],['おにぎり','お握り','食べ物'],['みかん','蜜柑','果物'],['すいか','西瓜','果物'],['ぶどう','葡萄','果物'],['いちご','苺','果物'],['ばなな','バナナ','果物'],['とまと','トマト','野菜'],['はる','春','季節'],['なつ','夏','季節'],['あき','秋','季節'],['ふゆ','冬','季節'],['ゆき','雪','天気'],['あめ','雨','天気'],['くも','雲','空にあるもの'],['つき','月','空にあるもの'],['ほし','星','空にあるもの'],['たいよう','太陽','空にあるもの'],['やま','山','自然'],['うみ','海','自然'],['かわ','川','自然'],['もり','森','自然'],['ひかり','光','自然'],['くるま','車','乗り物'],['ふね','船','乗り物'],['ひこうき','飛行機','乗り物'],['とけい','時計','道具'],['かさ','傘','道具'],['まくら','枕','道具'],['ほん','本','道具'],['さむらい','侍','人'],['すもう','相撲','日本の競技'],['からて','空手','武道'],['まつり','祭り','行事'],['にほん','日本','国'],['あした','明日','時間']].map(([k,a,c])=>({k,a:[a],c}));
+const rnd=a=>a[Math.random()*a.length|0],len=w=>[...w.k].length,isBase=w=>[...w.k].every(c=>GOJ.includes(c)),sp=s=>[...s].join('、');
+const kh=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const nz=s=>kh(String(s).normalize('NFKC').toLowerCase()).replace(/[\s、。，．,.!！?？「」『』・〜~]/g,'');
+const KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const kanjiNum=s=>s.replace(/[〇零一二三四五六七八九十百]+/g,m=>{let r=0,c=0;for(const ch of m){if(ch==='十'){r+=(c||1)*10;c=0}else if(ch==='百'){r+=(c||1)*100;c=0}else c=c*10+KN[ch]}return String(r+c)});
+const wpick=(f)=>rnd(WD.filter(f));
+const wz=(w)=>({acc:[w.k,...w.a],genre:`ジャンルは「${w.c}」だ。`,ans:`${w.k}(${w.a[0]})`});
+const PZ={
+  rev(lv){const w=wpick(x=>len(x)>=3&&len(x)<=(lv>1?5:4));const e=[...w.k].reverse().join('');
+    return {...wz(w),q:`暗号だ。ある言葉を、うしろから読んだ。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`うしろから読み直すと「${w.k}」だ。`}},
+  shift(lv){const s=lv>1&&Math.random()<.5?2:1,w=wpick(x=>isBase(x)&&len(x)>=2&&len(x)<=(lv>1?4:3));
+    const e=[...w.k].map(c=>GOJ[(GOJ.indexOf(c)+s)%46]).join('');
+    return {...wz(w),q:`暗号だ。五十音の並びで、1文字ずつ${s}つ後ろにずらした。たとえば「あ」は「${GOJ[s]}」になる。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`ずらした文字を、五十音順で${s}つ前に戻せ。「い」を1つ戻すと「あ」だ。`],ex:`${[...e].map((c,i)=>c+'→'+w.k[i]).join('、')}と戻して「${w.k}」だ。`}},
+  num(lv){const w=wpick(x=>isBase(x)&&len(x)>=2&&len(x)<=(lv>1?4:3));const n=[...w.k].map(c=>GOJ.indexOf(c)+1);
+    return {...wz(w),q:`暗号だ。「あ」を1、「い」を2、「う」を3と、五十音の順に番号を振った。${n.join('、')}。元の言葉は? たとえば「か」は6、「さ」は11だ。`,h:[`ジャンルは「${w.c}」だ。`,`最初の数字${n[0]}は「${w.k[0]}」だ。`],ex:`${n.map((x,i)=>x+'→'+w.k[i]).join('、')}で「${w.k}」だ。`}},
+  ana(lv){const w=wpick(x=>len(x)>=3&&len(x)<=(lv>1?5:4));let a=[...w.k],e;for(let i=0;i<30;i++){a=[...w.k].sort(()=>Math.random()-.5);e=a.join('');if(e!==w.k)break}
+    const same=WD.filter(x=>len(x)===len(w)&&[...x.k].sort().join('')===[...w.k].sort().join(''));
+    return {acc:same.flatMap(x=>[x.k,...x.a]),genre:'',ans:`${w.k}(${w.a[0]})`,q:`暗号だ。ある言葉の文字を並べ替えた。${sp(e)}。元の言葉は?`,h:[`ジャンルは「${w.c}」だ。`,`最初の文字は「${w.k[0]}」だ。`],ex:`並べ替えると「${w.k}」だ。`}},
+  seq(lv){
+    const G=[()=>{const s=1+Math.random()*9|0,d=2+Math.random()*7|0;return {a:[0,1,2,3,4].map(i=>s+d*i),ex:`毎回${d}ずつ増えている`,hn:'足し算の規則だ。'}},
+      ()=>{const s=1+Math.random()*3|0,r=2+(Math.random()<.5?0:1);return {a:[0,1,2,3,4].map(i=>s*r**i),ex:`毎回${r}倍になっている`,hn:'かけ算の規則だ。'}},
+      ()=>{const n=1+Math.random()*5|0;return {a:[0,1,2,3,4].map(i=>(n+i)**2),ex:'同じ数どうしを掛けた数(平方数)が並んでいる',hn:'同じ数どうしを掛けた数だ。'}},
+      ()=>{const s=1+Math.random()*5|0;return {a:[0,1,3,6,10].map(x=>s+x),ex:'増える幅が1、2、3、4と大きくなっている',hn:'差が少しずつ変わっている。'}},
+      ()=>{const a=1+Math.random()*3|0,b=a+(Math.random()<.5?1:2);const r=[a,b];for(let i=2;i<6;i++)r.push(r[i-1]+r[i-2]);return {a:r.slice(0,5),ex:'前の2つの数を足した数が次に来る',hn:'前の2つの数に注目しろ。'}},
+      ()=>{const P=[2,3,5,7,11,13,17,19,23];const o=Math.random()*3|0;return {a:P.slice(o,o+5),ex:'素数(1と自分でしか割れない数)が順に並んでいる',hn:'割り切れない数ばかりだ。'}}];
+    const g=(lv===1?[G[0],G[1]]:lv===2?[G[0],G[1],G[2],G[3]]:[G[2],G[3],G[4],G[5]])[0]&&rnd(lv===1?[G[0],G[1]]:lv===2?[G[1],G[2],G[3]]:[G[2],G[3],G[4],G[5]]);
+    const p=g(),show=p.a.slice(0,4),ans=p.a[4];
+    return {num:ans,ans:String(ans),q:`規則を見抜け。${show.join('、')}。次の数字は?`,h:['となり同士の差や倍率を見比べろ。',p.hn],ex:`${p.ex}。`}}
+};
+let cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};
+const czLv=()=>1+(cz.score>=3)+(cz.score>=7);
+const hs=(t,e)=>{stopAll();const m=gen;tm={};say(t);B.dataset.e=e||'smug';enq(t,m);finish(m)};
+function newPuzzle(){const lv=czLv(),T=lv===1?['rev','shift','seq','ana']:['rev','shift','num','ana','seq'];let t;do{t=rnd(T)}while(t===cz.lt&&T.length>1);cz.lt=t;return PZ[t](lv)}
+function cipherNext(pre){cz.z=newPuzzle();cz.tries=0;cz.hints=0;cz.n++;hs(`${pre}第${cz.n}問。${cz.z.q}`,'think')}
+function judge(q,z){
+  if(z.num!=null){const ns=(kanjiNum(q.normalize('NFKC')).match(/\d+/g)||[]).map(Number);return ns.includes(z.num)}
+  const t=nz(q),s=t.replace(/(だと思います|だと思う|ですかね|ですか|かなあ|かな|でしょう|でしょ|ですよ|です|だよ|だね|だ|かも)$/,'');
+  return z.acc.some(a=>{const n=nz(a);return s===n||t===n||(n.length>=2&&t.includes(n))})
+}
+function cipherTurn(q){
+  sfx([520,780]);say(q,'あなた');idle=Date.now();chat=0;const t=nz(q);
+  if(/^(通常|ふつう)|やめ|終了|おわり|もういい/.test(t)){mode='chat';document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m==='chat'));return hs(`暗号ゲーム終了だ。${cz.score}問正解。なかなかの腕だった。`)}
+  if(!cz.z)return cipherNext('始めるぞ。');
+  const z=cz.z,rev=pre=>{cz.streak=0;cipherNext(`${pre}答えは「${z.ans}」。${z.ex}次にいくぞ。`)};
+  if(/次の問題|つぎのもんだい|つぎ$|^次$|パス|ぱす|スキップ/.test(t))return rev('パスか。');
+  if(/わからない|分からない|わかんない|ギブ|ぎぶ|答え(を)?(教えて|は)|こたえ(を)?(教えて|は)/.test(t))return rev('降参か。');
+  if(/ヒント|ひんと/.test(t)){const h=z.h[cz.hints++];return hs(h?`ヒントだ。${h}`:'ヒントはもう無い。降参なら「わからない」と言え。','think')}
+  if(judge(q,z)){cz.score++;cz.streak++;sfx([880,1180,1560]);const L=['正解だ。さすがだな。','その通り。見事だ。','正解。やるじゃないか。','当たりだ。なかなか鋭い。'];
+    cipherNext(`${rnd(L)}答えは「${z.ans}」。${z.ex}${cz.streak>=3?cz.streak+'連続正解。別班に欲しい人材だ。':''}次だ。`);return}
+  cz.tries++;
+  if(cz.tries>=5)return rev('時間切れだ。');
+  if(cz.tries===3){const h=z.h[cz.hints++];return hs(`違う。ヒントをやろう。${h||''}`,'sweat')}
+  hs(cz.tries===1?'違う。もう一度考えろ。ヒントが欲しければ、ヒントと言え。':rnd(['惜しくない。別の角度から見ろ。','そうじゃない。落ち着いて考えろ。']),'sweat');
 }
 
 /* 背景: 夜景の視差・データ粒子・ホログラム床・音に反応する波形 */
@@ -240,9 +315,9 @@ $('#kb').onclick=e=>{const on=$('#txt').classList.toggle('on');e.currentTarget.s
 const sendTxt=()=>{const v=$('#in').value.trim();if(v&&!busy){$('#in').value='';ask(v)}};
 $('#send').onclick=sendTxt;$('#in').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sendTxt()};
 $('#hq').onclick=e=>{hq=!hq;fails=0;e.currentTarget.setAttribute('aria-pressed',hq)};
-$('#cd').onclick=card;$('#cam').onclick=()=>$('#fi').click();
+$('#nm').onclick=()=>{askName=true;hs('新しい名前を教えろ。聞き取りが怪しいから、ひらがなで言うか、文字入力で頼む。','smug')};$('#cd').onclick=card;$('#cam').onclick=()=>$('#fi').click();
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));history=[];
-  if(!busy&&mode==='news')ask('今日の気になるニュースを1つ報告して。');if(!busy&&mode==='cipher')ask('暗号ゲームを始めて。最初の問題を出して。')});
+  if(!busy&&mode==='news')ask('今日の気になるニュースを1つ報告して。');if(!busy&&mode==='cipher'){cz={z:null,score:0,streak:0,tries:0,hints:0,n:0,lt:''};cipherNext('暗号ゲームを始めるぞ。答えは声で言え。ヒント、パス、わからない、も使える。')}});
 $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,768/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   const q=$('#in').value.trim()||'この写真について、見たままを教えて。';$('#in').value='';ask(q,c.toDataURL('image/jpeg',.8).split(',')[1])};im.src=URL.createObjectURL(f);e.target.value=''};
 speechSynthesis.getVoices();
